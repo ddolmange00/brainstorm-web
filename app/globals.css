@@ -1,26 +1,296 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* ============================================================
+   "디스패치" — 물류 라우팅에서 가져온 시각 정체성
+   잉크 슬레이트 구조 · 시그널 앰버 경로 · 쿨 페이퍼 · 모노 데이터
+   ============================================================ */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root {
+  --bg: #eceff3;
+  --surface: #ffffff;
+  --surface-2: #e7ecf1;
+  --border: #d9e0e7;
+  --border-2: #c6d0da;
+  --text: #15212d;
+  --text-muted: #5d6b7a;
+  --accent: #d9831f;
+  --accent-strong: #a86011;
+  --accent-soft: #f7e8ce;
+  --on-accent: #241503;
+  --danger: #cb443d;
+  --danger-soft: #f9e7e5;
+  --shadow: 0 1px 2px rgba(21, 33, 45, 0.05), 0 14px 30px -16px rgba(21, 33, 45, 0.22);
+  --shadow-lg: 0 2px 4px rgba(21, 33, 45, 0.06), 0 30px 60px -24px rgba(21, 33, 45, 0.32);
+  --radius: 12px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0d141c;
+    --surface: #161f29;
+    --surface-2: #1f2a36;
+    --border: #263441;
+    --border-2: #33465a;
+    --text: #e8eef4;
+    --text-muted: #93a2b2;
+    --accent: #ea9b36;
+    --accent-strong: #f5b968;
+    --accent-soft: #2a2013;
+    --on-accent: #1b1204;
+    --danger: #f0736c;
+    --danger-soft: #331b1a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 34px -18px rgba(0, 0, 0, 0.6);
+    --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.5), 0 32px 64px -24px rgba(0, 0, 0, 0.7);
   }
 }
 
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  letter-spacing: -0.006em;
+}
+
+/* ------------------------------------------------------------ 유틸 */
+
+.mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, "SF Mono", Menlo,
+    "Cascadia Mono", Consolas, monospace;
+  font-feature-settings: "tnum" 1;
+}
+
+/* 운송장 데이터처럼 읽히는 메타 */
+.meta {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  color: var(--text-muted);
+}
+
+/* 물류 콘솔 느낌의 eyebrow */
+.eyebrow {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+}
+
+/* ------------------------------------------------------------ 버튼 */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 0.6rem 0.95rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04), var(--shadow);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  color: #fff;
+}
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-2);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--text-muted);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.btn-lg {
+  padding: 0.8rem 1.3rem;
+  font-size: 15px;
+  border-radius: 12px;
+}
+
+/* ------------------------------------------------------------ 마인드 노드(허브/웨이포인트) */
+
+.mind-card {
+  --ns: 1; /* 덩어리 크기 배율(자동 또는 사용자 조절) */
+  min-width: calc(148px * var(--ns));
+  max-width: calc(300px * var(--ns));
+  padding: calc(12px * var(--ns)) calc(15px * var(--ns));
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  font-size: calc(14px * var(--ns)); /* 글자도 칸 크기에 맞게 스케일 */
+  line-height: 1.5;
+  color: var(--text);
+  transition: border-color 0.15s, box-shadow 0.15s;
+  cursor: grab;
+}
+.mind-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent), var(--shadow);
+}
+.mind-card.is-editing {
+  cursor: text;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow);
+}
+.mind-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.mind-text.is-placeholder {
+  color: var(--text-muted);
+}
+.mind-textarea {
+  display: block;
+  width: 100%;
+  min-width: calc(210px * var(--ns, 1));
+  min-height: calc(48px * var(--ns, 1));
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit; /* 칸 크기에 맞춰 스케일된 font-size 상속 */
+  line-height: 1.5;
+}
+
+.mind-toolbar {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+}
+.mind-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s;
+}
+.mind-btn:hover {
+  background: var(--surface-2);
+}
+.mind-btn--accent {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.mind-btn--accent:hover {
+  background: var(--accent-strong);
+  color: #fff;
+}
+.mind-btn--danger {
+  color: var(--danger);
+}
+.mind-btn--danger:hover {
+  background: var(--danger-soft);
+}
+.mind-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.mind-btn--icon {
+  padding: 6px 8px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.mind-btn--icon:hover:not(:disabled) {
+  color: var(--text);
+}
+.mind-btn__sub {
+  font-size: 10px;
+  margin-left: 1px;
+}
+.mind-btn__sup {
+  font-size: 10px;
+  margin-left: 1px;
+}
+.mind-div {
+  width: 1px;
+  align-self: stretch;
+  margin: 3px 1px;
+  background: var(--border);
+}
+
+/* 연결점 숨김(엣지 앵커만) */
+.mind-handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 아이디어가 흐르는 앰버 경로선 */
+.react-flow__edge-path {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.react-flow__edge.selected .react-flow__edge-path,
+.react-flow__edge:focus .react-flow__edge-path {
+  stroke: var(--accent-strong);
+  stroke-width: 2.5;
+}
+
+/* React Flow 컨트롤/미니맵을 페이퍼 톤으로 */
+.react-flow__controls {
+  box-shadow: var(--shadow) !important;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.react-flow__minimap {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.react-flow__attribution {
+  background: transparent !important;
+  font-size: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
 }
