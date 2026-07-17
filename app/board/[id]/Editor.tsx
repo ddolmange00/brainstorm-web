@@ -2,6 +2,7 @@
 
 import "@xyflow/react/dist/style.css";
 
+import type * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -22,12 +23,14 @@ import {
   type OnEdgesChange,
 } from "@xyflow/react";
 import MindNode from "./MindNode";
+import NoteNode from "./NoteNode";
 import FloatingEdge from "./FloatingEdge";
 import RouteGlyph from "../../RouteGlyph";
 import { newId } from "@/lib/id";
-import type { Board, MindNodeData, SerializedNode } from "@/lib/types";
+import { ConnectContext } from "./connect-context";
+import type { Board, MindNodeData, NoteData, SerializedNode, SerializedNote } from "@/lib/types";
 
-const nodeTypes: NodeTypes = { mind: MindNode };
+const nodeTypes: NodeTypes = { mind: MindNode, note: NoteNode };
 const edgeTypes: EdgeTypes = { floating: FloatingEdge };
 // floating: 노드 마주보는 면을 잇는 곡선(드래그 시 덜 꼬임). 인라인 style 로 앰버 stroke 강제.
 const defaultEdgeOptions = {
@@ -36,7 +39,7 @@ const defaultEdgeOptions = {
 };
 
 function toFlowNodes(board: Board | null): Node[] {
-  return (board?.nodes ?? []).map((n) => ({
+  const mind = (board?.nodes ?? []).map((n) => ({
     id: n.id,
     type: "mind",
     position: n.position,
@@ -44,6 +47,14 @@ function toFlowNodes(board: Board | null): Node[] {
       ? { text: n.data.text, scale: n.data.scale }
       : { text: n.data.text }) as MindNodeData,
   }));
+  // 포스트잇은 덩어리보다 아래 레이어에 깔리도록 앞에 배치.
+  const notes = (board?.notes ?? []).map((n) => ({
+    id: n.id,
+    type: "note",
+    position: n.position,
+    data: { ...n.data } as NoteData,
+  }));
+  return [...notes, ...mind];
 }
 
 function toFlowEdges(board: Board | null): Edge[] {
@@ -91,6 +102,60 @@ function EditorInner({ id, initial }: { id: string; initial: Board | null }) {
   const dirtyRef = useRef(false);
   const markDirty = useCallback(() => {
     dirtyRef.current = true;
+  }, []);
+
+  // "가지 연결" 모드: 출발 덩어리를 고르고 다른 덩어리를 클릭하면 이어짐(분리된 덩어리도 연결).
+  const [connectingFrom, setConnectingFrom] = useState<string | null>(null);
+  const connectingRef = useRef<string | null>(null);
+  const startConnect = useCallback((nodeId: string) => {
+    connectingRef.current = nodeId;
+    setConnectingFrom(nodeId);
+  }, []);
+  const cancelConnect = useCallback(() => {
+    connectingRef.current = null;
+    setConnectingFrom(null);
+  }, []);
+
+  const onNodeClick = useCallback(
+    (_e: React.MouseEvent, node: Node) => {
+      const from = connectingRef.current;
+      if (!from || node.type !== "mind" || node.id === from) return;
+      const exists = rf
+        .getEdges()
+        .some(
+          (e) =>
+            (e.source === from && e.target === node.id) ||
+            (e.source === node.id && e.target === from),
+        );
+      if (!exists) rf.addEdges({ id: `e-${from}-${node.id}`, source: from, target: node.id });
+      cancelConnect();
+      markDirty();
+    },
+    [rf, cancelConnect, markDirty],
+  );
+
+  // 우상단 팔레트에서 끌어온 포스트잇을 놓은 지점에 생성.
+  const onDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      if (!e.dataTransfer.types.includes("application/x-note")) return;
+      const pos = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      rf.addNodes({
+        id: newId(),
+        type: "note",
+        position: { x: pos.x - 95, y: pos.y - 95 },
+        data: { html: "", color: "yellow", opacity: 1, w: 190, h: 190 } as NoteData,
+        selected: true,
+      });
+      markDirty();
+    },
+    [rf, markDirty],
+  );
+  const onDragOver = useCallback((e: React.DragEvent) => {
+    if (e.dataTransfer.types.includes("application/x-note")) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+    }
   }, []);
 
   const handleNodesChange = useCallback<OnNodesChange>(
@@ -142,18 +207,38 @@ function EditorInner({ id, initial }: { id: string; initial: Board | null }) {
     setStatus("saving");
     setErrorMsg("");
 
-    const payloadNodes: SerializedNode[] = rf.getNodes().map((n) => {
-      const nd = n.data as MindNodeData;
-      return {
-        id: n.id,
-        type: "mind",
-        position: n.position,
-        data:
-          typeof nd?.scale === "number"
-            ? { text: nd.text ?? "", scale: nd.scale }
-            : { text: nd?.text ?? "" },
-      };
-    });
+    const all = rf.getNodes();
+    const payloadNodes: SerializedNode[] = all
+      .filter((n) => n.type === "mind")
+      .map((n) => {
+        const nd = n.data as MindNodeData;
+        return {
+          id: n.id,
+          type: "mind",
+          position: n.position,
+          data:
+            typeof nd?.scale === "number"
+              ? { text: nd.text ?? "", scale: nd.scale }
+              : { text: nd?.text ?? "" },
+        };
+      });
+    const payloadNotes: SerializedNote[] = all
+      .filter((n) => n.type === "note")
+      .map((n) => {
+        const nd = n.data as NoteData;
+        return {
+          id: n.id,
+          type: "note",
+          position: n.position,
+          data: {
+            html: nd?.html ?? "",
+            color: nd?.color ?? "yellow",
+            opacity: typeof nd?.opacity === "number" ? nd.opacity : 1,
+            w: typeof nd?.w === "number" ? nd.w : 190,
+            h: typeof nd?.h === "number" ? nd.h : 190,
+          },
+        };
+      });
     const payloadEdges = rf.getEdges().map((e) => ({ id: e.id, source: e.source, target: e.target }));
     const finalTitle = title.trim() || deriveTitle(payloadNodes);
 
@@ -166,6 +251,7 @@ function EditorInner({ id, initial }: { id: string; initial: Board | null }) {
           author: name,
           nodes: payloadNodes,
           edges: payloadEdges,
+          notes: payloadNotes,
         }),
       });
       if (!res.ok) {
@@ -208,6 +294,7 @@ function EditorInner({ id, initial }: { id: string; initial: Board | null }) {
   }, []);
 
   return (
+    <ConnectContext.Provider value={{ connectingFrom, startConnect, markDirty }}>
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden">
       {/* 상단바 */}
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
@@ -252,17 +339,20 @@ function EditorInner({ id, initial }: { id: string; initial: Board | null }) {
       </header>
 
       {/* 캔버스 */}
-      <div ref={wrapRef} className="relative flex-1">
+      <div ref={wrapRef} className="relative flex-1" onDrop={onDrop} onDragOver={onDragOver}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
           onNodesChange={handleNodesChange}
           onEdgesChange={handleEdgesChange}
+          onNodeClick={onNodeClick}
+          onPaneClick={cancelConnect}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           defaultEdgeOptions={defaultEdgeOptions}
           nodesConnectable={false}
           deleteKeyCode={null}
+          zoomOnDoubleClick={false}
           colorMode={colorMode}
           minZoom={0.2}
           maxZoom={2}
@@ -272,8 +362,33 @@ function EditorInner({ id, initial }: { id: string; initial: Board | null }) {
         >
           <Background variant={BackgroundVariant.Dots} gap={26} size={1.2} />
           <Controls showInteractive={false} />
-          <MiniMap pannable zoomable />
+          <MiniMap pannable zoomable nodeColor={(n) => (n.type === "note" ? "#e8b04a" : "var(--accent)")} />
         </ReactFlow>
+
+        {/* 포스트잇 팔레트(끌어서 화이트보드에 붙이기) */}
+        <div className="pointer-events-none absolute right-4 top-4 z-10 flex flex-col items-center gap-1.5">
+          <div
+            className="note-palette pointer-events-auto"
+            draggable
+            title="끌어서 화이트보드에 붙이기"
+            onDragStart={(e) => {
+              e.dataTransfer.setData("application/x-note", "1");
+              e.dataTransfer.effectAllowed = "move";
+            }}
+          >
+            <span className="note-palette__corner" aria-hidden="true" />
+            메모
+          </div>
+          <span className="meta text-[11px] text-[var(--text-muted)]">끌어서 붙이기</span>
+        </div>
+
+        {/* 가지 연결 안내 배너 */}
+        {connectingFrom && (
+          <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full border border-[var(--accent)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--text)] shadow-[var(--shadow-lg)]">
+            🔗 이을 다른 덩어리를 클릭하세요{" "}
+            <span className="text-[var(--text-muted)]">(빈 곳 클릭 시 취소)</span>
+          </div>
+        )}
 
         {nodes.length === 0 && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-5 px-6 text-center">
@@ -359,5 +474,6 @@ function EditorInner({ id, initial }: { id: string; initial: Board | null }) {
         </div>
       )}
     </div>
+    </ConnectContext.Provider>
   );
 }

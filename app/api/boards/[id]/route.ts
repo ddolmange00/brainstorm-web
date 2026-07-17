@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { deleteBoard, getBoard, saveBoard, storageMode } from "@/lib/store";
-import { normalizeEdges, normalizeNodes, LIMITS } from "@/lib/normalize";
+import { normalizeEdges, normalizeNodes, normalizeNotes, LIMITS } from "@/lib/normalize";
 import { isValidBoardId } from "@/lib/id";
 
 export const runtime = "nodejs";
@@ -64,10 +64,11 @@ export async function PUT(
     // 초과분을 조용히 절단(유실)하지 않고 명시적으로 거부.
     const rawNodes = Array.isArray(body.nodes) ? body.nodes.length : 0;
     const rawEdges = Array.isArray(body.edges) ? body.edges.length : 0;
-    if (rawNodes > LIMITS.nodes || rawEdges > LIMITS.edges) {
+    const rawNotes = Array.isArray(body.notes) ? body.notes.length : 0;
+    if (rawNodes > LIMITS.nodes || rawEdges > LIMITS.edges || rawNotes > LIMITS.notes) {
       return NextResponse.json(
         {
-          error: `덩어리는 최대 ${LIMITS.nodes}개, 연결은 최대 ${LIMITS.edges}개까지 저장할 수 있습니다.`,
+          error: `덩어리는 최대 ${LIMITS.nodes}개, 연결은 최대 ${LIMITS.edges}개, 메모는 최대 ${LIMITS.notes}개까지 저장할 수 있습니다.`,
         },
         { status: 413 },
       );
@@ -77,8 +78,9 @@ export async function PUT(
     const author = (typeof body.author === "string" ? body.author : "").trim().slice(0, 100);
     const nodes = normalizeNodes(body.nodes);
     const edges = normalizeEdges(body.edges, nodes);
+    const notes = normalizeNotes(body.notes);
 
-    const board = await saveBoard({ id, title, author, nodes, edges });
+    const board = await saveBoard({ id, title, author, nodes, edges, notes });
     return NextResponse.json({ board });
   } catch (err) {
     console.error("[boards] save failed:", err);

@@ -42,9 +42,12 @@ async function ensureSchema(): Promise<void> {
           author     TEXT NOT NULL DEFAULT '',
           nodes      JSONB NOT NULL DEFAULT '[]'::jsonb,
           edges      JSONB NOT NULL DEFAULT '[]'::jsonb,
+          notes      JSONB NOT NULL DEFAULT '[]'::jsonb,
           created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`;
+        // 기존 테이블에 notes 컬럼 없으면 추가(마이그레이션).
+        await sql`ALTER TABLE boards ADD COLUMN IF NOT EXISTS notes JSONB NOT NULL DEFAULT '[]'::jsonb`;
       } catch (e) {
         const code = (e as { code?: string })?.code ?? "";
         if (!DUP_CODES.has(code) && !/already exists/i.test(String((e as Error)?.message))) {
@@ -66,6 +69,7 @@ type Row = {
   author: string;
   nodes: Board["nodes"] | null;
   edges: Board["edges"] | null;
+  notes: Board["notes"] | null;
   created_at: string | Date;
   updated_at: string | Date;
 };
@@ -81,7 +85,7 @@ function rowToMeta(r: Row): BoardMeta {
 }
 
 function rowToBoard(r: Row): Board {
-  return { ...rowToMeta(r), nodes: r.nodes ?? [], edges: r.edges ?? [] };
+  return { ...rowToMeta(r), nodes: r.nodes ?? [], edges: r.edges ?? [], notes: r.notes ?? [] };
 }
 
 // ---------------------------------------------------------------- File (dev)
@@ -145,7 +149,8 @@ export async function getBoard(id: string): Promise<Board | null> {
     return rows.length ? rowToBoard(rows[0]) : null;
   }
   const data = await readFile();
-  return data[id] ?? null;
+  const b = data[id];
+  return b ? { ...b, notes: b.notes ?? [] } : null;
 }
 
 export async function saveBoard(input: BoardInput): Promise<Board> {
@@ -154,14 +159,16 @@ export async function saveBoard(input: BoardInput): Promise<Board> {
     await ensureSchema();
     // created_at 은 ON CONFLICT 시 갱신하지 않아 최초 생성 시각이 보존된다.
     // RETURNING * 로 한 번의 왕복에서 저장 결과를 받아 재조회 경합을 제거.
-    const rows = (await sql`INSERT INTO boards (id, title, author, nodes, edges, updated_at)
+    const rows = (await sql`INSERT INTO boards (id, title, author, nodes, edges, notes, updated_at)
       VALUES (${input.id}, ${input.title}, ${input.author},
-        ${JSON.stringify(input.nodes)}::jsonb, ${JSON.stringify(input.edges)}::jsonb, now())
+        ${JSON.stringify(input.nodes)}::jsonb, ${JSON.stringify(input.edges)}::jsonb,
+        ${JSON.stringify(input.notes)}::jsonb, now())
       ON CONFLICT (id) DO UPDATE SET
         title = EXCLUDED.title,
         author = EXCLUDED.author,
         nodes = EXCLUDED.nodes,
         edges = EXCLUDED.edges,
+        notes = EXCLUDED.notes,
         updated_at = now()
       RETURNING *`) as Row[];
     if (!rows.length) throw new Error("저장 결과를 받지 못했습니다.");
@@ -176,6 +183,7 @@ export async function saveBoard(input: BoardInput): Promise<Board> {
       author: input.author,
       nodes: input.nodes,
       edges: input.edges,
+      notes: input.notes,
       createdAt: existing?.createdAt ?? input.createdAt ?? now,
       updatedAt: now,
     };

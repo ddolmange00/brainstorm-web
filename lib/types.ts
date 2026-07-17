@@ -19,6 +19,24 @@ export type SerializedEdge = {
   target: string;
 };
 
+// ---- 포스트잇 메모 ----
+export type NoteColor = "yellow" | "pink" | "blue" | "green" | "gray";
+
+export type NoteData = {
+  html: string; // 살균된 리치텍스트
+  color: NoteColor;
+  opacity: number; // 0.4 ~ 1
+  w: number;
+  h: number;
+};
+
+export type SerializedNote = {
+  id: string;
+  type: "note";
+  position: { x: number; y: number };
+  data: NoteData;
+};
+
 export type BoardMeta = {
   id: string;
   title: string;
@@ -30,6 +48,7 @@ export type BoardMeta = {
 export type Board = BoardMeta & {
   nodes: SerializedNode[];
   edges: SerializedEdge[];
+  notes: SerializedNote[];
 };
 
 export type BoardInput = {
@@ -38,5 +57,6 @@ export type BoardInput = {
   author: string;
   nodes: SerializedNode[];
   edges: SerializedEdge[];
+  notes: SerializedNote[];
   createdAt?: string;
 };
