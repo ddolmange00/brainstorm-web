@@ -204,10 +204,16 @@ export default function MindNode({ id, data, selected }: NodeProps) {
           <textarea
             ref={taRef}
             className="mind-textarea nodrag nowheel"
-            value={d.text}
+            // 비제어(defaultValue): 한글 IME 조합 중 리렌더가 값을 되돌려 글자가 깨지는 문제 방지.
+            defaultValue={d.text}
             placeholder="내용을 입력하세요…  (Enter 완료 · Shift+Enter 줄바꿈)"
             onChange={(e) => {
               rf.updateNodeData(id, { text: e.target.value });
+              markDirty();
+            }}
+            onCompositionEnd={(e) => {
+              // 한글 조합 완료 시 최종 값 반영.
+              rf.updateNodeData(id, { text: e.currentTarget.value });
               markDirty();
             }}
             onBlur={finishEdit}
