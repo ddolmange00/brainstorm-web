@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ============================================================
-   "디스패치" — 물류 라우팅에서 가져온 시각 정체성
+   "브레인스토밍 네트워크" — 연결과 흐름을 강조한 시각 정체성
    잉크 슬레이트 구조 · 시그널 앰버 경로 · 쿨 페이퍼 · 모노 데이터
    ============================================================ */
 
@@ -75,7 +75,7 @@ body {
   color: var(--text-muted);
 }
 
-/* 물류 콘솔 느낌의 eyebrow */
+/* 네트워크 콘솔 느낌의 eyebrow */
 .eyebrow {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;

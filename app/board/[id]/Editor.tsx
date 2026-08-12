@@ -315,7 +315,7 @@ function EditorInner({ id, initial }: { id: string; initial: Board | null }) {
 
         <div className="hidden items-center gap-2 md:flex">
           <RouteGlyph width={40} />
-          <span className="eyebrow whitespace-nowrap">물류데이터 AI 공모전 팀</span>
+          <span className="eyebrow whitespace-nowrap">팀 브레인스토밍 툴</span>
         </div>
         <span className="hidden h-5 w-px bg-[var(--border)] md:block" />
 

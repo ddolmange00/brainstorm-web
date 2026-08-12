@@ -14,7 +14,7 @@ export default async function Home() {
       <header className="pt-14 pb-10">
         <div className="flex items-center gap-2.5">
           <RouteGlyph />
-          <span className="eyebrow">물류데이터 AI 공모전 팀</span>
+          <span className="eyebrow">팀 브레인스토밍 툴</span>
         </div>
 
         <h1 className="mt-6 text-[2.6rem] font-extrabold leading-[1.08] tracking-tight sm:text-5xl">
